@@ -1,0 +1,123 @@
+version: '3.8'
+
+x-common-settings: &common-settings
+  extra_hosts:
+    - "SR01A:${SR01A_IP:-172.26.0.152}"
+    - "postgres:${POSTGRES_IP:-172.26.0.152}"
+  environment:
+    - ASPNETCORE_HTTP_PORTS=80
+    - ASPNETCORE_ENVIRONMENT=Development
+  restart: unless-stopped
+
+services:
+
+wireguard:
+    image: linuxserver/wireguard:v1.0.20210914-ls6
+    container_name: wireguard
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - /etc/wireguard/config:/config
+    ports:
+      - "51820:51820/udp"      # to zostaje – port VPN
+    networks:
+      wgnet:
+        ipv4_address: "10.8.2.11"
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f /usr/bin/wg > /dev/null || exit 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+    <<: *common-settings
+
+  wireguard-ui:
+    image: ngoduykhanh/wireguard-ui:latest
+    container_name: wireguard-ui
+    depends_on:
+      wireguard:
+        condition: service_healthy
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - WGUI_USERNAME=admin
+      - WGUI_PASSWORD=${WIREGUARD_PASSWORD:-changeme}
+      - WGUI_MANAGE_START=true
+      - WGUI_MANAGE_RESTART=true
+      # (opcjonalnie) - WGUI_LISTEN_PORT=5000
+    logging:
+      driver: json-file
+      options:
+        max-size: 50m
+    volumes:
+      - /etc/wireguard/db:/app/db
+      - /etc/wireguard/config:/etc/wireguard
+    networks:
+      wgnet:
+        ipv4_address: "10.8.2.12"
+    <<: *common-settings
+    # UWAGA: brak "ports:" – nie wystawiamy na świat, tylko za Nginx
+
+
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    ports:
+      - "8080:80"
+      - "4403:443"
+    volumes:
+      - C:\nginx\conf\nginx.conf:/etc/nginx/nginx.conf
+    networks:
+      app-network:
+        ipv4_address: "10.8.1.70"
+    restart: unless-stopped
+
+  smsmicroservice:
+    <<: *common-settings  
+    image: mehdev66/clea:latest_cleanit.smsmicroservice
+    container_name: cleanit.smsmicroservice
+    ports:
+      - "50480:80"
+      - "50481:443"
+    networks:
+      app-network:
+        ipv4_address: "10.8.1.37"
+
+  postgres:
+    image: postgres:14
+    container_name: clea_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}  # tylko dev!
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-clea-users.sql:/docker-entrypoint-initdb.d/init-clea-users.sql
+    networks:
+      app-network:
+        ipv4_address: "10.8.1.44"
+    <<: *common-settings
+
+networks:
+  app-network:
+    external: false
+    name: app-network
+    driver: bridge
+    ipam:
+      config:
+        - subnet: "10.8.1.0/24"
+  wireguard-network:
+    external: true
+
+  wgnet:
+    name: wgnet
+    driver: bridge
+    external: false
+    ipam:
+      config:
+        - subnet: "10.8.2.0/24"
+
+volumes:
+  postgres_data:
+    driver: local
