@@ -13,7 +13,7 @@ WORKDIR /src
 COPY . .
 
 # 2) Restore na kompletnym drzewie projektu
-WORKDIR "/src/ProjektZespolowy.SplitPayment/src/ProjektZespolowy.SplitPayment"
+WORKDIR "/src/ProjektZespolowy.SplitPayment"
 RUN dotnet restore "ProjektZespolowy.SplitPayment.csproj"
 
 # 3) Publish (kompilacja + trymowanie hosta)
