@@ -12,7 +12,7 @@ EXPOSE 443
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
-COPY ["ProjektZespolowy.SplitPayment/ProjektZespolowy.SplitPayment.csproj", "ProjektZespolowy.SplitPayment/"]
+COPY ["src/ProjektZespolowy.SplitPayment/ProjektZespolowy.SplitPayment.csproj", "ProjektZespolowy.SplitPayment/"]
 RUN dotnet restore "./ProjektZespolowy.SplitPayment/ProjektZespolowy.SplitPayment.csproj"
 COPY . .
 WORKDIR "/src/ProjektZespolowy.SplitPayment"
