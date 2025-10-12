@@ -13,7 +13,7 @@ env:
   BUILD_CONFIGURATION: Release
   IMAGE_NAME: projektzespolowy.splitpayment
   # Ścieżka do nuget.config w repo aplikacji:
-  NUGET_CONFIG: ${{ github.workspace }}/ProjektZespolowy.SplitPayment/.nuget/nuget.config
+  NUGET_CONFIG: ${{ github.workspace }}/.nuget/nuget.config
   # Podmień NA SWÓJ repozytorium na Docker Hub (org/name)
   DOCKER_REPOSITORY: mehdev66/projektzespolowy.splitpayment
   # Opcjonalnie .NET wersja (dostosuj jeśli projekt wymaga innej)
