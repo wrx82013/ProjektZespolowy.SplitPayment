@@ -12,7 +12,7 @@ env:
   BUILD_CONFIGURATION: Release
   IMAGE_NAME: projektzespolowy.splitpayment
   DOCKER_REPOSITORY: mehdev66/projektzespolowy.splitpayment
-  DOTNET_VERSION: 9.0.x     # ustaw konkretnie, np. 9.0.x lub 8.0.x – bez global.json i bez fallbacków
+  DOTNET_VERSION: 8.0.x     # ustaw konkretnie, np. 9.0.x lub 8.0.x – bez global.json i bez fallbacków
   DOCKERFILE_PATH: ./Dockerfile
   BUILD_CONTEXT: .
 
