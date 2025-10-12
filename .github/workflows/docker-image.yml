@@ -9,7 +9,7 @@ on:
 
 env:
   # —— parametry jak w ADO ——
-  SOLUTION: ProjektZespolowy.SplitPayment/src/ProjektZespolowy.SplitPayment.sln
+  SOLUTION: src/ProjektZespolowy.SplitPayment.sln
   BUILD_CONFIGURATION: Release
   IMAGE_NAME: projektzespolowy.splitpayment
   # Ścieżka do nuget.config w repo aplikacji:
