@@ -14,7 +14,13 @@ ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["src/ProjektZespolowy.SplitPayment/ProjektZespolowy.SplitPayment.csproj", "ProjektZespolowy.SplitPayment/"]
 RUN dotnet restore "./ProjektZespolowy.SplitPayment/ProjektZespolowy.SplitPayment.csproj"
+
+# Skopiuj pliki projektu
+COPY ["src/ProjektZespolowy.SplitPayment/ProjektZespolowy.SplitPayment.csproj", "ProjektZespolowy.SplitPayment/"]
+COPY ["src/ProjektZespolowy.SplitPayment/Program.cs", "ProjektZespolowy.SplitPayment/"]
+RUN dotnet restore "ProjektZespolowy.SplitPayment/ProjektZespolowy.SplitPayment.csproj"
 COPY . .
+
 WORKDIR "/src/ProjektZespolowy.SplitPayment"
 RUN dotnet build "ProjektZespolowy.SplitPayment.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
