@@ -11,11 +11,8 @@ env:
   SOLUTION: src/ProjektZespolowy.SplitPayment.sln
   BUILD_CONFIGURATION: Release
   IMAGE_NAME: projektzespolowy.splitpayment
-  # Domyślny hint; realnie użyjemy global.json jeśli istnieje
-  DOTNET_VERSION: 9.0.x
-  # Repo na Docker Hub (org/name)
   DOCKER_REPOSITORY: mehdev66/projektzespolowy.splitpayment
-  # Konfiguracja Docker build
+  DOTNET_VERSION: 9.0.x     # ustaw konkretnie, np. 9.0.x lub 8.0.x – bez global.json i bez fallbacków
   DOCKERFILE_PATH: ./Dockerfile
   BUILD_CONTEXT: .
 
@@ -32,93 +29,38 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: List workspace (diag)
-        run: |
-          ls -la
-          (command -v tree >/dev/null 2>&1 && tree -a -L 3) || true
-
-      # .NET: najpierw spróbuj z global.json, w przeciwnym razie fallback do DOTNET_VERSION
-      - name: Setup .NET (global.json + fallback)
+      - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          global-json-file: global.json
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      # Cache NuGet
       - name: NuGet cache
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.sln', '**/*.csproj', '**/*.props', '**/*.targets', '**/packages.lock.json', '**/nuget.config', '**/.nuget/nuget.config') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.sln', '**/*.csproj', '**/*.props', '**/*.targets', '**/packages.lock.json') }}
           restore-keys: |
             nuget-${{ runner.os }}-
 
-      # Auto-detekcja nuget.config w najczęstszych lokalizacjach
-      - name: Detect nuget.config
-        id: nuget-path
-        shell: bash
-        run: |
-          set -euo pipefail
-          CANDIDATES=(
-            ".nuget/nuget.config"
-            "src/.nuget/nuget.config"
-            "src/ProjektZespolowy.SplitPayment/.nuget/nuget.config"
-            "nuget.config"
-            ".nuget.config"
-          )
-          FOUND=""
-          for c in "${CANDIDATES[@]}"; do
-            if [[ -f "$c" ]]; then
-              FOUND="$c"
-              break
-            fi
-          done
-          echo "found=$FOUND" >> "$GITHUB_OUTPUT"
-          if [[ -n "$FOUND" ]]; then
-            echo "NuGet config found at: $FOUND"
-          else
-            echo "No nuget.config found. Will restore without --configfile."
-          fi
-
-      # dotnet restore (z lub bez --configfile)
       - name: dotnet restore
-        shell: bash
-        run: |
-          if [[ -n "${{ steps.nuget-path.outputs.found }}" ]]; then
-            dotnet restore "${{ env.SOLUTION }}" --configfile "${{ steps.nuget-path.outputs.found }}"
-          else
-            dotnet restore "${{ env.SOLUTION }}"
-          fi
+        run: dotnet restore "${{ env.SOLUTION }}"
 
-      # Build
       - name: dotnet build
         run: dotnet build "${{ env.SOLUTION }}" -c "${{ env.BUILD_CONFIGURATION }}" --no-restore
 
-      # (Opcjonalnie) Publish, jeśli chcesz artefakty do obrazu
+      # (opcjonalnie) publish, jeśli obraz bazuje na artefaktach
       - name: dotnet publish (optional)
         run: |
           dotnet publish src/ProjektZespolowy.SplitPayment/ProjektZespolowy.SplitPayment.csproj \
             -c "${{ env.BUILD_CONFIGURATION }}" -o ./publish --no-build
         continue-on-error: true
 
-      # Warunkowe uruchomienie skryptu PS, tylko jeśli istnieje
-      - name: Run dockerfile-nuget-restore.ps1 (optional)
-        if: ${{ hashFiles('Scripts/.scripts/dockerfile-nuget-restore.ps1') != '' }}
-        shell: pwsh
-        run: >
-          ./Scripts/.scripts/dockerfile-nuget-restore.ps1
-          -nugetConfigPath "${{ steps.nuget-path.outputs.found }}"
-          -username "${{ secrets.NUGET_USERNAME }}"
-          -password "${{ secrets.NUGET_PASSWORD }}"
-
-      # Docker login (Docker Hub)
       - name: Docker login
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # Opcjonalne metadane (tagi)
       - name: Docker meta
         id: meta
         uses: docker/metadata-action@v5
@@ -128,7 +70,6 @@ jobs:
             type=raw,value=${{ github.run_number }}_${{ env.IMAGE_NAME }}
             type=raw,value=latest_${{ env.IMAGE_NAME }}
 
-      # Build & push
       - name: Build & Push image
         uses: docker/build-push-action@v6
         with:
