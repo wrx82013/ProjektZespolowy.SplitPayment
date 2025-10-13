@@ -1,0 +1,80 @@
+name: build-and-push
+
+on:
+  push:
+    branches:
+      - master
+      - 'dev/**'
+  workflow_dispatch:
+
+env:
+  SOLUTION: src/ProjektZespolowy.SplitPayment.sln
+  BUILD_CONFIGURATION: Release
+  IMAGE_NAME: projektzespolowy.splitpayment
+  DOCKER_REPOSITORY: mehdev66/projektzespolowy.splitpayment
+  DOTNET_VERSION: 8.0.x     # ustaw konkretnie, np. 9.0.x lub 8.0.x – bez global.json i bez fallbacków
+  DOCKERFILE_PATH: ./Dockerfile
+  BUILD_CONTEXT: .
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.sln', '**/*.csproj', '**/*.props', '**/*.targets', '**/packages.lock.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: dotnet restore
+        run: dotnet restore "${{ env.SOLUTION }}"
+
+      - name: dotnet build
+        run: dotnet build "${{ env.SOLUTION }}" -c "${{ env.BUILD_CONFIGURATION }}" --no-restore
+
+      # (opcjonalnie) publish, jeśli obraz bazuje na artefaktach
+      - name: dotnet publish (optional)
+        run: |
+          dotnet publish src/ProjektZespolowy.SplitPayment/ProjektZespolowy.SplitPayment.csproj \
+            -c "${{ env.BUILD_CONFIGURATION }}" -o ./publish --no-build
+        continue-on-error: true
+
+      - name: Docker login
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.DOCKER_REPOSITORY }}
+          tags: |
+            type=raw,value=${{ github.run_number }}_${{ env.IMAGE_NAME }}
+            type=raw,value=latest_${{ env.IMAGE_NAME }}
+
+      - name: Build & Push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ env.BUILD_CONTEXT }}
+          file: ${{ env.DOCKERFILE_PATH }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
