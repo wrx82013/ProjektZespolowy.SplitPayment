@@ -88,7 +88,7 @@ jobs:
         with:
           host: ${{ vars.VM_HOST_SR01A }}
           username: ${{ vars.VM_USERNAME }}
-          key: ${{ secrets.VM_SSH_KEY }}
+          key: ${{ secrets.SSH_KEY_AWS }}
           script: |
             set -Eeuo pipefail
             IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/projektzespolowy.splitpayment:dev"
