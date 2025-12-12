@@ -9,6 +9,7 @@ public class SplitPaymentRequest
     public string? Description { get; set; }
     public DateTime CreatedAt { get; set; }
     public PaymentStatus Status { get; set; }
+    public string ItemsJson { get; set; } = "[]";
 
     // Navigation property
     public ICollection<UserPayment> UserPayments { get; set; } = new List<UserPayment>();

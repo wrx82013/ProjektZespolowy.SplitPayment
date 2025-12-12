@@ -33,6 +33,10 @@ public class SplitPaymentDbContext : DbContext
             entity.Property(e => e.Description)
                 .HasMaxLength(500);
 
+            entity.Property(e => e.ItemsJson)
+                .HasColumnType("TEXT")
+                .IsRequired();
+
             entity.Property(e => e.CreatedAt)
                 .IsRequired();
 

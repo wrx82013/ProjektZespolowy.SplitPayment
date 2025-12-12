@@ -14,13 +14,16 @@ public class SplitPaymentController : ControllerBase
 {
     private readonly ISplitPaymentService _splitPaymentService;
     private readonly ILogger<SplitPaymentController> _logger;
+    private readonly IConfiguration _configuration;
 
     public SplitPaymentController(
         ISplitPaymentService splitPaymentService,
-        ILogger<SplitPaymentController> logger)
+        ILogger<SplitPaymentController> logger,
+        IConfiguration configuration)
     {
         _splitPaymentService = splitPaymentService;
         _logger = logger;
+        _configuration = configuration;
     }
 
     /// <summary>
@@ -84,7 +87,7 @@ public class SplitPaymentController : ControllerBase
                 request.SplitType,
                 request.Users?.Count ?? 0);
 
-            var result = await _splitPaymentService.CreateSplitPaymentAsync(request);
+            var result = await _splitPaymentService.CreateSplitPaymentAsync(request, ResolveFrontendUrl());
 
             _logger.LogInformation(
                 "Split payment created successfully - RequestId: {RequestId}, PaymentUrl: {PaymentUrl}",
@@ -146,7 +149,7 @@ public class SplitPaymentController : ControllerBase
         {
             _logger.LogInformation("Getting split payment - RequestId: {RequestId}", id);
 
-            var result = await _splitPaymentService.GetSplitPaymentAsync(id);
+            var result = await _splitPaymentService.GetSplitPaymentAsync(id, ResolveFrontendUrl());
 
             if (result == null)
             {
@@ -219,5 +222,16 @@ public class SplitPaymentController : ControllerBase
             _logger.LogError(ex, "Error validating split payment");
             return StatusCode(500, "An error occurred while validating the split payment");
         }
+    }
+
+    private string ResolveFrontendUrl()
+    {
+        var headerUrl = Request.Headers["X-Frontend-Url"].FirstOrDefault();
+        var originUrl = Request.Headers["Origin"].FirstOrDefault();
+        var configuredUrl = _configuration["FrontendUrl"];
+        var hostUrl = Request.Host.HasValue ? $"{Request.Scheme}://{Request.Host}" : null;
+
+        var baseUrl = headerUrl ?? originUrl ?? configuredUrl ?? hostUrl ?? "http://localhost:3000";
+        return baseUrl.TrimEnd('/');
     }
 }

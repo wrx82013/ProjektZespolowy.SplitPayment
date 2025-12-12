@@ -35,6 +35,10 @@ namespace ProjektZespolowy.SplitPayment.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ItemsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("SplitType")
                         .HasColumnType("INTEGER");
 

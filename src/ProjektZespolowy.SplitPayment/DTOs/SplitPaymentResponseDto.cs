@@ -13,6 +13,7 @@ public class SplitPaymentResponseDto
     public DateTime CreatedAt { get; set; }
     public List<UserPaymentDto> UserPayments { get; set; } = new();
     public string PaymentUrl { get; set; } = string.Empty;
+    public List<BillItemInputDto> Items { get; set; } = new();
 }
 
 public class UserPaymentDto

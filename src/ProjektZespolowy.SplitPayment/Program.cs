@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using ProjektZespolowy.SplitPayment.Data;
@@ -76,6 +77,13 @@ Każdy request zwraca:
 
     c.EnableAnnotations();
     c.ExampleFilters();
+
+    // Enable file upload (multipart/form-data) schema support
+    c.MapType<IFormFile>(() => new OpenApiSchema
+    {
+        Type = "string",
+        Format = "binary"
+    });
 
     var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
     var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
