@@ -154,7 +154,7 @@ public class SplitPaymentController : ControllerBase
             if (result == null)
             {
                 _logger.LogWarning("Split payment not found - RequestId: {RequestId}", id);
-                return NotFound();
+                return NotFound(new { message = "Failed to get split payment" });
             }
 
             return Ok(result);
