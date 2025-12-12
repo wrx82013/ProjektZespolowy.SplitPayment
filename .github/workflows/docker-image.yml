@@ -11,7 +11,7 @@ env:
   SOLUTION: src/ProjektZespolowy.SplitPayment.sln
   BUILD_CONFIGURATION: Release
   IMAGE_NAME: projektzespolowy.splitpayment
-  DOCKER_REPOSITORY: mehdev66/projektzespolowy.splitpayment
+  IMAGE_REPO: mehdev66/projektzespolowy.splitpayment
   DOTNET_VERSION: 8.0.x     # ustaw konkretnie, np. 9.0.x lub 8.0.x – bez global.json i bez fallbacków
   DOCKERFILE_PATH: ./Dockerfile
   BUILD_CONTEXT: .
@@ -55,26 +55,94 @@ jobs:
             -c "${{ env.BUILD_CONFIGURATION }}" -o ./publish --no-build
         continue-on-error: true
 
-      - name: Docker login
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to registry
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Docker meta
-        id: meta
-        uses: docker/metadata-action@v5
+      - name: Build and push (dev)
+        uses: docker/build-push-action@v5
         with:
-          images: ${{ env.DOCKER_REPOSITORY }}
-          tags: |
-            type=raw,value=${{ github.run_number }}_${{ env.IMAGE_NAME }}
-            type=raw,value=latest_${{ env.IMAGE_NAME }}
-
-      - name: Build & Push image
-        uses: docker/build-push-action@v6
-        with:
-          context: ${{ env.BUILD_CONTEXT }}
-          file: ${{ env.DOCKERFILE_PATH }}
+          context: .
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: |
+            ${{ env.IMAGE_REPO }}:dev
+            ${{ env.IMAGE_REPO }}:dev-${{ github.sha }}
+          build-args: |
+            BUILD_DATE=${{ github.run_number }}
+          cache-from: type=registry,ref=${{ env.IMAGE_REPO }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE_REPO }}:buildcache,mode=max
+
+  deploy-dev:
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: development
+    steps:
+      - name: Deploy to Development VM
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ vars.VM_HOST_SR01A }}
+          username: ${{ vars.VM_USERNAME }}
+          key: ${{ secrets.SSH_KEY_AWS }}
+          script: |
+            set -Eeuo pipefail
+            IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/projektzespolowy.splitpayment:dev"
+            APP_NAME="projektzespolowy_splitpayment"
+            NET_NAME="app-network"
+            log() { echo "[$(date -u +'%Y-%m-%dT%H:%M:%SZ')] $*"; }
+            ensure_network() {
+              if ! docker network inspect "${NET_NAME}" >/dev/null 2>&1; then
+                log "Network '${NET_NAME}' not found. Creating..."
+                docker network create "${NET_NAME}"
+              else
+                log "Network '${NET_NAME}' exists."
+              fi
+            }
+            container_running() { docker ps -q -f name="^/${APP_NAME}$" | grep -q .; }
+            container_exists()  { docker ps -aq -f name="^/${APP_NAME}$" | grep -q .; }
+            stop_container_safe() {
+              if container_running; then
+                log "Stopping running container '${APP_NAME}'..."
+                docker stop "${APP_NAME}" >/dev/null
+              else
+                log "No running container '${APP_NAME}' to stop."
+              fi
+            }
+            remove_container_safe() {
+              if container_exists; then
+                log "Removing existing container '${APP_NAME}'..."
+                docker rm "${APP_NAME}" >/dev/null
+              else
+                log "No existing container '${APP_NAME}' to remove."
+              fi
+            }
+            ensure_network
+            log "Pulling image ${IMAGE}..."
+            docker pull "${IMAGE}"
+            stop_container_safe
+            remove_container_safe
+            log "Starting new container '${APP_NAME}' (base path: '${BASE_PATH:-<empty>}')..."
+            docker run -d \
+              --name "${APP_NAME}" \
+              --network "${NET_NAME}" \
+              --restart unless-stopped \
+              -e NODE_ENV=development \
+              -e PORT=5000 \
+              "${IMAGE}"
+            log "Waiting for container to stabilize..."
+            sleep 10
+            if container_running; then
+              log "Container '${APP_NAME}' is running."
+            else
+              log "ERROR: Container '${APP_NAME}' failed to start."
+              docker logs "${APP_NAME}" || true
+              exit 1
+            fi
+            log "Pruning dangling images..."
+            docker image prune -f >/dev/null || true
+            log "Development deployment successful!"
